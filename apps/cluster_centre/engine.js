@@ -24,6 +24,7 @@
  *     min                                 the lowest value passed on (0 unless set: a power gauge's regeneration),
  *     range(d) -> [min, max]              instead, the lowest and highest now (a tach that reads kW in an electric drive),
  *     sweep: true                         part of the start-up sweep,
+ *     intro: { name, keys }               a uniform's own animation with the sweep, ending at its fixed value (params),
  *     group: 'name'                       built only while that group is active (setGroup: a page),
  *     dyn(d, t) -> { u_name: [numbers] }  more uniforms, sent when they change (at the text rate),
  *     frame(d, dtMs) -> { u_name: [numbers] }  uniforms worked out every frame (motion: the road's distance
@@ -273,6 +274,7 @@ function startCluster(opts) {
     function sweep() {
         const now = Date.now();
         pieces.forEach((p) => {
+            if (p.spec.intro && inGroup(p)) p.anim = cr.animate(p.ref, Object.assign({ property: 'uniform', loop: false }, p.spec.intro));
             if (!p.spec.sweep || !p.spec.value || !inGroup(p)) return;
             const max = p.spec.max || 1;
             p.anim = cr.animate(p.ref, { property: 'uniform', name: 'u_value', keys: '0:0 ' + SWEEP_MS + ':' + max + ' ' + (2 * SWEEP_MS) + ':0', loop: false });

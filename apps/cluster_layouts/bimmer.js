@@ -58,7 +58,7 @@ function redMarks(o, max) {
 const shiftNow = (o, d) => C.isNum(d.rpm) && d.rpm >= (o.redline || 7000) - 300;
 
 /* bimmer-lab's line icons (LICON_FS) by name */
-const ICON = { gauge: 0, shock: 1, wheel: 2, cog: 3, stack: 4, therm: 5, fuel: 6, tyre: 7, oilcan: 8, battery: 9, bolt: 10, turbo: 11, batteryTemp: 12, torque: 13 };
+const ICON = { gauge: 0, shock: 1, wheel: 2, cog: 3, stack: 4, therm: 5, fuel: 6, tyre: 7, oilcan: 8, battery: 9, bolt: 10, turbo: 11, batteryTemp: 12, torque: 13, gap: 14 };
 /** One of their line icons in their widget's box. */
 const icon = (key, x, y, w, h, name, colour) => ({ key, kind: 'licon', x, y, w, h, params: { u_icon: [ICON[name]] },
     colors: (t) => ({ color: [t[colour], 1] }) });

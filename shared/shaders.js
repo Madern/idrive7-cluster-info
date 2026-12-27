@@ -1048,10 +1048,11 @@ uniform float u_cardFill; // the card's grey level 0..1 (0 = black, outline only
 uniform vec4 u_blade;     // the left rev blade's outer edge: x at the bend, y of the bend, x per y px above / below it
 uniform vec2 u_bladeB;    // the bend's roundness px, the card's gap from the blade px
 uniform vec4 u_line;      // centre line x0, y, x1, cap length
-uniform vec3 u_mark;      // tricolour mark x, y, scale (0 = none)
+uniform vec3 u_mark;      // tricolour mark (or the M logo) x, y, scale (0 = none)
 uniform vec3 u_red;
 uniform vec2 u_off;       // (here) the layer's place on the panel: the parts are drawn each in its own small layer
-uniform float u_part;     // (here) which part: 1 the cards, 2 the centre line, 4 the stripes
+uniform float u_reveal;   // (here) the M logo drawn in up to here, along its slants (600: whole)
+uniform float u_part;     // (here) which part: 1 the cards, 2 the centre line, 4 the stripes, 5 the M logo
 
 const float PI = 3.14159265;
 
@@ -1117,6 +1118,20 @@ void main() {
         float l = segD(p, u_line.xy + vec2(6.0, 0.0), u_line.xy + vec2(u_line.w, 0.0)) - 2.0 - 1.2 * clamp((p.x - u_line.x) / u_line.w, 0.0, 1.0);
         float r = segD(p, u_line.zy - vec2(u_line.w, 0.0), u_line.zy - vec2(6.0, 0.0)) - 2.0 - 1.2 * clamp((u_line.z - p.x) / u_line.w, 0.0, 1.0);
         c = over(vec4(0.95, 0.96, 0.98, cov(min(l, r))), c);
+    } else if (u_part > 4.5) {
+        // the BMW M logo, the official artwork's own polygons and colours (481.89 x 170.08 units). All its slants are
+        // parallel: s, where a point's slant line meets the top edge, tells the stripes and the letter's cuts apart
+        vec2 m = (p - u_mark.xy) / u_mark.z;
+        float s = m.x + 0.58332 * m.y, e = 0.86377 * u_mark.z, z = u_mark.z;   // (e, z: px a unit across a slant, an upright)
+        float d = max(max((99.21 - s) * e, (m.x - 481.89) * z), max(-m.y, m.y - 170.08) * z);
+        d = max(d, min((m.x - 376.94) * z, (417.92 - s) * e));                 // the letter's cuts: the top one,
+        d = max(d, min((422.05 - m.x) * z, (s - 480.25) * e));                 // the bottom right,
+        d = max(d, min((324.49 - m.x) * z, (s - 382.69) * e));                 // the bottom left
+        d = max(d, (s - u_reveal) * e);
+        vec3 mc = mix(vec3(0.0, 0.4, 0.694), vec3(0.0, 0.239, 0.471), cov((170.08 - s) * e));
+        mc = mix(mc, vec3(0.886, 0.153, 0.094), cov((240.94 - s) * e));
+        mc = mix(mc, vec3(0.839), cov((311.81 - s) * e));
+        c = vec4(mc, cov(d));
     } else {
         // tricolour mark: three slanted bars
         vec2 m = (p - u_mark.xy) / u_mark.z;
@@ -1155,6 +1170,7 @@ uniform float u_value;    // 0..1
 uniform float u_orange;   // 0..1, orange dashes from here
 uniform float u_redFrom;  // 0..1, red dashes from here (the redline)
 uniform float u_shiftNow;
+uniform float u_boost;    // (here) 0..1: the battery's boost beside the engine, an electric blue flare in the lit glass
 uniform float u_zero;     // 0..1: where 0 sits (a power gauge; 0 for the engine speed)
 uniform vec3 u_red;
 uniform vec3 u_mark;      // the marker's colour
@@ -1192,6 +1208,8 @@ void main() {
         if (t >= min(u_zero, u_value) && t <= max(u_zero, u_value))
             g = u_shiftNow > 0.5 ? vec4(u_red * 0.8, 0.6) : t < u_zero ? vec4(u_regen, mix(0.6, 0.35, across))
                 : vec4(mix(u_lit, u_lit * 0.72, across), mix(0.34, 0.22, across));
+        if (u_boost > 0.0 && t <= u_value)
+            g = over(vec4(mix(vec3(0.1, 0.42, 1.0), vec3(0.7, 0.9, 1.0), exp(-d / 6.0)), u_boost * (0.2 + 0.75 * exp(-d / 24.0))), g);
         // the foot: the bottom 20 px as an outlined grey block, as the M8 draws it
         if (p.y > y0 - 20.0) g = over(vec4(0.7, 0.72, 0.78, 0.22), g);
         g = over(vec4(0.9, 0.92, 0.95, 0.7 * cov(min(abs(p.y - (y0 - 19.0)), abs(p.y - (y0 - 1.5))) - 0.8)), g);
@@ -1429,7 +1447,7 @@ void main() {
 /**
  * bimmer-lab's line icons (shared/icons.js of github.com/bimmer-lab/apps, MIT), as distance functions in a 0..1 box
  * (y down), in one colour: u_icon 0 gauge, 1 shock, 2 wheel, 3 cog, 4 stack, 5 therm, 6 fuel, 7 tyre, 8 oilcan; and in their
- * manner 9 battery, 10 bolt, 11 turbo, 12 the battery's temperature, 13 torque.
+ * manner 9 battery, 10 bolt, 11 turbo, 12 the battery's temperature, 13 torque, 14 the gap to the car ahead.
  */
 const LICON_FS = `#version 100
 ${HIGHP}
@@ -1491,6 +1509,11 @@ void main() {
     else if (id > 12.5 && id < 13.5) { /* torque: a curved arrow round a shaft */
         d = min(arc(p, vec2(0.5), 0.32, -0.6 * PI, 0.55 * PI) - 0.05, disc(p, vec2(0.5), 0.08));
         d = min(d, min(seg(p, vec2(0.5 + 0.32 * sin(0.55 * PI), 0.5 - 0.32 * cos(0.55 * PI)), vec2(0.86, 0.38)) - 0.045, seg(p, vec2(0.5 + 0.32 * sin(0.55 * PI), 0.5 - 0.32 * cos(0.55 * PI)), vec2(0.66, 0.68)) - 0.045));
+    }
+    else if (id > 13.5) {              /* the gap: a car from behind, two bars under it */
+        d = min(max(abs(p.x - 0.5) - 0.15, abs(p.y - 0.15) - 0.07), max(abs(p.x - 0.5) - 0.25, abs(p.y - 0.3) - 0.08)) - 0.03;
+        d = min(d, min(seg(p, vec2(0.3, 0.4), vec2(0.3, 0.45)), seg(p, vec2(0.7, 0.4), vec2(0.7, 0.45))) - 0.05);
+        d = min(d, min(seg(p, vec2(0.3, 0.67), vec2(0.7, 0.67)), seg(p, vec2(0.2, 0.88), vec2(0.8, 0.88))) - 0.045);
     }
     else d = min(min(seg(p, vec2(0.2, 0.62), vec2(0.6, 0.62)) - 0.12, seg(p, vec2(0.6, 0.58), vec2(0.9, 0.44)) - 0.04), min(disc(p, vec2(0.92, 0.66), 0.05), min(seg(p, vec2(0.3, 0.46), vec2(0.3, 0.34)) - 0.035, seg(p, vec2(0.22, 0.34), vec2(0.38, 0.34)) - 0.04)));
     float a = clamp(0.5 - d * s, 0.0, 1.0);

@@ -2,12 +2,12 @@
 /**
  * layout_m.js - "M": bimmer-lab's M theme for Cluster Themes (MIT, Copyright (c) 2026 bimmer-lab,
  * github.com/bimmer-lab/apps; traced off a photo of an M8's cluster), as theirs: their shaders (MDASH_FS: the
- * backdrop with its cards, centre line and M stripes; MTACH_FS: the two bowed glass
+ * backdrop with its cards and centre line, and here the BMW M logo in place of their three stripes; MTACH_FS: the two bowed glass
  * rev blades) with their layout's numbers, and every text where their layout puts it, in their faces (Orbitron
  * Black, Barlow Medium; font.js 'orb'), the size and on the line theirs are (bimmer.js).
  *
  * Fitted to the G05: their time, fuel range, outside temperature and badge along the bottom left out (the car's own
- * strip shows them); the M stripes, the top numerals moved clear of the camera's cowl. With the Waze map their
+ * strip shows them); the M logo, the top numerals moved clear of the camera's cowl. With the Waze map their
  * window between the blades (the map drawn there, map_window.js) and their map-up places for the gear and speed; on
  * an M car (its KOMBI's two boxes in the middle) the gear and speed in those places too. Full screen without the
  * car's strip the right-hand setup rows stand clear of the KOMBI's own gear box (above and below it).
@@ -16,16 +16,23 @@
  * temperatures on the left (coolant, oil; the gearbox's oil on a petrol or diesel car), on the right the battery's
  * power (its first quarter regeneration, green) and temperature on a plug-in hybrid, the boost and torque on a petrol
  * or diesel car (or with Show: Engine); along the bottom, as the M8's fuel gauge, the fuel level left and the charge
- * right (the oil on a petrol or diesel car).
+ * right (the oil on a petrol or diesel car). While the cruise control holds a speed, its icon and set speed in green
+ * under the speed (beside the speed's unit with the map or on an M car), as BMW's; nothing while it is off. Under it the
+ * seconds to the car ahead (the car's radar, headway.js), amber under 1.5, red under 1.
+ *
+ * As the M cars': the red zone starts lower while the oil is cold; the logo is drawn in with the start-up sweep. In a
+ * sport mode a 0-100 timer under the left card's gauges, and the blades flare blue while the battery boosts the engine.
  */
 const C = require('./layout_common');
 const B = require('./bimmer');
+const { lookNow } = require('./themes');
+const { headwayItem } = require('./headway');
 
 /* their theme (hud_themes.js mdash), following the drive mode (themes.js lookNow) as the M8's does: in comfort
  * theirs (silver glass, the red marker); in a sport mode the blades' glass lit red and the bars' fill warm; in ECO
  * PRO and on electricity alone blue */
 const PAL = { bg: '#000000', text: '#eef1f6', fg: '#eef1f6', dim: '#848c98', faint: '#606876', red: '#e2242c', regen: '#3ddc84', glow: '#e2242c', track: '#5c6068', ev: '#4ab4ff',
-    mark: '#e2242c', lit: '#dce0ea', fill: '#eef1f6' };
+    mark: '#e2242c', lit: '#dce0ea', fill: '#eef1f6', warn: '#ffb020' };
 const LOOKS = {
     comfort: {},
     sport: { lit: '#ff4650', mark: '#ff2a2a', fill: '#ffd9db', dim: '#a8868a' },
@@ -35,6 +42,19 @@ const pal = (look) => Object.assign({}, PAL, LOOKS[look] || LOOKS.comfort);
 const isNum = C.isNum;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const RPM_MAX = 8000;   // the M8's scale: 0-8
+const sporty = (d) => lookNow('auto', d) === 'sport';
+/** The blades' flare (u_boost, eased): while the car names XtraBoost, or the battery gives most of what it can beside
+ * the engine in a sport mode (on from 60% of its limit, off under 50%: no flicker). */
+function flare(electric) {
+    let on = false, k = 0;
+    return (d, dt) => {
+        const share = isNum(d.kw) ? d.kw / C.kwRange(d).out : 0;
+        on = !electric(d) && (/XTRABOOST/.test(d.driveMode || '') || (sporty(d) && d.engineOn === true && share >= (on ? 0.5 : 0.6)));
+        k = clamp01(k + (on ? dt / 250 : -dt / 400));
+        return { u_boost: [Math.round(k * 50) / 50] };
+    };
+}
+const LOGO = { x: 870, y: 156, w: 180 };   // the M logo (64 high), between the camera's cowl and the gear
 
 /* their map window ("hole" [705, 165, 510, 275], inset 6) */
 const WINDOW = { x: 711, y: 171, w: 498, h: 263 };
@@ -117,6 +137,8 @@ module.exports = {
     mapWindow: WINDOW,
     speedGauge: false,  // (the speed in figures only, as theirs)
     gearNumber: true,   // (the gear's number, as the M8's)
+    dap: true,          // (the cruise control's set speed: the driving assistant, dap.js)
+    gap: true,          // (the car ahead: the car's radar, headway.js)
     ownStripGauges: true,   // (the fuel and the charge are its own bars along the bottom: none of the strip's)
     palette: pal,
     gearText: C.gearText,
@@ -137,16 +159,16 @@ module.exports = {
             : stock ? [C.flat('bgL', 0, 0, 566, 720, 'bg'), C.flat('bgR', 1104, 0, 816, 720, 'bg')] : [C.flat('bg', 0, 0, 1920, 720, 'bg')];
         /*
          * The backdrop's parts (MDASH_FS), each in its own small layer, never one over the whole panel: theirs in one
-         * full-screen layer restarted the cluster on the car (twice). The cards, the centre line and the stripes;
+         * full-screen layer restarted the cluster on the car (twice). The cards, the centre line and the M logo;
          * over the background (a flat, z -100).
          */
         const md = { u_card: [170, 536, 186, 48], u_cardTop: [0.00130995, -1.417868, 468.53], u_cardCutR: [700, 106.2, 565.9], u_cardFill: [0.055],
-            u_blade: [528, 303, 1.0684, 0.5434], u_bladeB: [135, 15], u_line: [742, 376, 1181, 55], u_mark: [926, 150, 1.2] };
+            u_blade: [528, 303, 1.0684, 0.5434], u_bladeB: [135, 15], u_line: [742, 376, 1181, 55], u_mark: [LOGO.x, LOGO.y, LOGO.w / 481.89], u_reveal: [600] };
         const part = (key, n, x, y, w, h, extra) => Object.assign({ key, kind: 'mdash', x, y, w, h, z: -90, params: Object.assign({ u_part: [n], u_off: [x, y] }, md),
             colors: (t) => ({ red: t.red }) }, extra || {});
         list.push(part('cardL', 1, 160, 78, 492, 466), part('cardR', 1, 1268, 78, 492, 466));
-        // (with the map the centre line and the stripes would be under its window: left out)
-        if (!map) list.push(part('centreLine', 2, 734, 366, 456, 22), part('mStripes', 4, 918, 144, 84, 36));
+        // (with the map the centre line and the logo would be under its window: left out)
+        if (!map) list.push(part('centreLine', 2, 734, 366, 456, 22), part('mLogo', 5, LOGO.x - 2, LOGO.y - 2, LOGO.w + 4, 68, { intro: { name: 'u_reveal', keys: '0:90 1000:600' } }));
         // the rev blades: the engine speed, eased by the engine; in an electric drive (layout_common.electric) the
         // battery's power, as Sport's ePower: 0 a quarter up (the 2000 mark), regeneration below it in green to the
         // battery's limit, the power drawn above it to the blades' top (bladeRange)
@@ -158,7 +180,8 @@ module.exports = {
                 u_orange: [orange], u_redFrom: [redFrom], u_zero: [0] },
             colors: (t, d) => ({ red: t.red, regen: t.regen, lit: t.lit, mark: !elec(d) ? t.mark : isNum(d.kw) && d.kw < -0.3 ? t.regen : t.ev }),
             dyn: (d) => (elec(d) ? { u_shiftNow: [0], u_zero: [KW_ZERO], u_orange: [2], u_redFrom: [2] }
-                : { u_shiftNow: [B.shiftNow(o, d) ? 1 : 0], u_zero: [0], u_orange: [orange], u_redFrom: [redFrom] }),
+                : (() => { const n = C.redNow(o, d), m = B.redMarks(n, RPM_MAX); return { u_shiftNow: [B.shiftNow(n, d) ? 1 : 0], u_zero: [0], u_orange: [m[1]], u_redFrom: [m[0]] }; })()),
+            frame: flare(elec),
             value: (d) => (elec(d) ? C.kwFrac(d.kw, bladeRange(d)) : isNum(d.rpm) ? clamp01(d.rpm / RPM_MAX) : 0), max: 1, sweep: true,
         });
         list.push(blade('tachL', false), blade('tachR', true));
@@ -185,7 +208,7 @@ module.exports = {
         // the gear and the speed: in the middle, or (the map, an M car's boxes) their map-up places
         // the gear: its number (P, R, N as letters), the shift programme's stack beside it, as the M8's
         const gearNum = (d) => { const g = C.gearText(d); return /^[DSM]\d+$/.test(g) ? g.slice(1) : g; };
-        const gearC = (t, d) => ({ color: [B.shiftNow(o, d) ? t.red : t.fg, 1], glow: [t.fg, 0] });
+        const gearC = (t, d) => ({ color: [B.shiftNow(C.redNow(o, d), d) ? t.red : t.fg, 1], glow: [t.fg, 0] });
         const stack = (x, y, z) => Object.assign(B.icon('gearStack', x, y, z, z, 'stack', 'fg'), { visible: (d) => /^[DSM]\d*$/.test(C.gearText(d)) });
         if (!stock) {
             if (map || mcar) {
@@ -198,6 +221,25 @@ module.exports = {
                     T('speedUnit', [1111, 409, 97, 29], 'm_tiny', C.speedUnit(o), dim, 'left'));
             }
         }
+        // the cruise control while it holds a speed
+        if (!stock) {
+            const on = { visible: (d) => C.cruiseSet(d) !== null }, set = (d) => { const v = C.cruiseSet(d); return v === null ? '' : String(Math.round(v)); };
+            const beside = map || mcar, green = B.role('regen');
+            list.push(Object.assign(beside ? B.icon('accIcon', 1088, 546, 34, 32, 'gauge', 'regen') : B.icon('accIcon', 896, 502, 44, 40, 'gauge', 'regen'), on),
+                Object.assign(beside ? T('accSet', [1128, 549, 64, 29], 'm_unit', set, green, 'left') : T('accSet', [952, 509, 130, 34], 'm_mid', set, green, 'left'), on));
+            // the gap to the car ahead, under it
+            const ahead = { visible: (d) => C.cruiseSet(d) !== null && !!d.gap && isNum(d.gap.sec) };
+            const level = (t, d) => { const l = headwayItem(d.gap).level; return l === 'crit' ? t.red : l === 'warn' ? t.warn : t.fg; };
+            const gapIcon = beside ? B.icon('gapIcon', 1088, 586, 34, 32, 'gap', 'fg') : B.icon('gapIcon', 896, 558, 44, 40, 'gap', 'fg');
+            list.push(Object.assign(gapIcon, ahead, { colors: (t, d) => ({ color: [level(t, d), 1] }) }),
+                Object.assign(T('gapSec', beside ? [1128, 589, 80, 29] : [952, 562, 130, 32], 'm_unit', (d) => (ahead.visible(d) ? headwayItem(d.gap).text + ' s' : ''),
+                    (t, d) => ({ color: [level(t, d), 1], glow: [t.fg, 0] }), 'left'), ahead));
+        }
+        // the 0-100 timer (0-60 mph), in a sport mode, under the left card's gauges
+        const inSport = { visible: sporty };
+        list.push(Object.assign(T('zeroLbl', [300, 430, 100, 32], 'm_unit', us ? '0-60' : '0-100', dim, 'left'), inSport),
+            Object.assign(T('zeroTime', [400, 430, 100, 32], 'm_unit', C.timer.zeroText(o), fg, 'right'), inSport),
+            Object.assign(T('zeroBest', [300, 466, 200, 29], 'm_tiny', C.timer.bestText(o), dim, 'left'), inSport));
         // the gauges in the cards: engine left (x 300), eDrive right (x 1420)
         G.left.forEach((g, i) => list.push(...gauge(T, 'gl' + i, 300, [222, 324][i], 200, g)));
         G.right.forEach((g, i) => list.push(...gauge(T, 'gr' + i, 1420, rows[i], 200, g)));

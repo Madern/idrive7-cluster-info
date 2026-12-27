@@ -33,6 +33,8 @@ const check = (name, fn) => { fn(); ok++; console.log('ok   ' + name); };
 (async () => {
     const S = {}, changes = [];
     SPEC.settings.forEach((s) => { S[s.key] = s.default; });
+    // (this test drives the dials layout in US units, whatever the defaults)
+    Object.assign(S, { layout: 'analog_sport', speedUnit: 'mph', tempUnit: 'f' });
     const handlers = {}, clicks = {}, warns = [];
     let pages = 0;
     const ctx = {
@@ -99,6 +101,19 @@ const check = (name, fn) => { fn(); ok++; console.log('ok   ' + name); };
         const texts = eng()._pieces().filter((p) => p.text !== null).map((p) => p.text);
         assert(texts.some((x) => /^BATT /.test(x)) && texts.some((x) => /^GEARBOX /.test(x)) && !texts.some((x) => /^48°/.test(x)), JSON.stringify(texts));
     });
+    // M: the car's radar, listened to once the layout is first shown
+    assert(!handlers.DataFrontVehicle, 'no layout with the gap shown yet');
+    ctx.settings.set('layout', 'm');
+    await sleep(300);
+    check('M: the gap to the car ahead, from the car\'s radar, reaches the cluster', () => {
+        const declared = [].concat(...Object.keys(SPEC.signals).map((i) => Object.keys(SPEC.signals[i])));
+        ['DataFrontVehicle', 'GapVehicleDrivingAhead'].forEach((h) => assert(handlers[h] && declared.indexOf(h) >= 0, h));
+    });
+    handlers.statusCarSpeed2({ speedVehicleCentreOfGravity: Math.round(72 / 0.015625) });
+    handlers.functionalLibraryData({ cruiseCtrlSpeedHUD: 80 });
+    handlers.DataFrontVehicle({ frontVehicleGapX: 40 * 16, frontVehicleObjectID: 3 });
+    await sleep(200);
+    check('M: 40 m at 72 km/h is 2.0 s', () => assert.strictEqual(eng()._pieces().find((p) => p.key === 'gapSec').text.normalize('NFKC'), '2.0 s'));
     console.log(ok + ' passed');
     process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

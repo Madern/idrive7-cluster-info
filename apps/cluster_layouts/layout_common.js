@@ -252,6 +252,50 @@ const outsideText = (o, c) => (isNum(c) ? Math.round(tempIn(o, c)) + '°' + (o.t
 const socText = (d) => (isNum(d.soc) ? Math.round(d.soc) + '%' : '--');
 const kwText = (d) => (isNum(d.kw) ? (d.kw > 0.05 ? '+' : '') + (Math.abs(d.kw) < 10 ? d.kw.toFixed(1) : Math.round(d.kw)) + ' kW' : '--');
 
+/** The set speed the cruise control holds, or null while it is off: the driving assistant's (dap.js; its view services
+ * send nothing on the G05 tried), else the head-up display's (data.js cruise). In the car's display unit. */
+const cruiseSet = (d) => {
+    const c = d.dap && d.dap.acc && d.dap.acc.on ? d.dap.acc : d.cruise;
+    return c && c.on && isNum(c.set) ? c.set : null;
+};
+
+/* the shift point: the red line less 300 rpm, pulled down to 4500 rpm with the oil at 30 C and climbing to it as the oil
+ * reaches 80 C (bimmer-lab's shift_score.js, after cauliflowermossgrape's Redline; MIT) */
+const SHIFT_BEFORE = 300, WARM_OIL = 80, COLD_LIMIT = 4500;
+function shiftPoint(o, oil) {
+    const n = Math.max(2500, rpmScale(o).red * 1000 - SHIFT_BEFORE);
+    if (!isNum(oil) || oil >= WARM_OIL) return { rpm: n, cold: false };
+    const cold = Math.min(COLD_LIMIT, n), f = Math.max(0, Math.min(1, (oil - 30) / (WARM_OIL - 30)));
+    return { rpm: Math.round((cold + (n - cold) * f) / 50) * 50, cold: true };
+}
+/** The options with the red line as it is now: a cold engine's lower one (300 rpm over its shift point). */
+const redNow = (o, d) => Object.assign({}, o, { redline: shiftPoint(o, d.oil).rpm + SHIFT_BEFORE });
+
+/* ---------- the drive's numbers: the 0-60 timer and the peaks ---------- */
+const run = { armed: false, t0: 0, last: null, best: null, peakKw: null, peakBoost: null, at: 0 };
+/** Fed by the texts that show it (each update): starts on leaving a stop, stops at 60 mph (100 km/h). */
+function track(o, d) {
+    const now = Date.now();
+    if (now - run.at < 10) return;
+    run.at = now;
+    if (isNum(d.kw) && d.kw > 0 && (run.peakKw === null || d.kw > run.peakKw)) run.peakKw = d.kw;
+    if (d.engineOn !== false && isNum(d.boostActual) && (run.peakBoost === null || d.boostActual > run.peakBoost)) run.peakBoost = d.boostActual;
+    if (!isNum(d.speed) || d.demo) return;
+    const target = o.speedUnit === 'kmh' ? 100 : 96.56;
+    if (d.speed < 1) { run.armed = true; run.t0 = 0; return; }
+    if (run.armed && !run.t0) run.t0 = now;
+    if (!run.t0) return;
+    if (d.speed >= target) {
+        const s = (now - run.t0) / 1000;
+        run.last = s;
+        if (run.best === null || s < run.best) run.best = s;
+        run.t0 = 0; run.armed = false;
+    } else if (now - run.t0 > 30000) { run.t0 = 0; run.armed = false; }
+}
+const zeroText = (o) => (d) => { track(o, d); return run.t0 ? ((Date.now() - run.t0) / 1000).toFixed(1) + ' s' : run.last !== null ? run.last.toFixed(1) + ' s' : '--'; };
+const bestText = (o) => (d) => { track(o, d); return run.best !== null ? 'BEST ' + run.best.toFixed(1) + ' s' : 'FROM A STOP'; };
+const timer = { run, track, zeroText, bestText };
+
 /** A reading with its label under it: two text pieces. */
 function reading(key, x, y, w, h, value, label, colors, labelColors) {
     return [
@@ -280,5 +324,5 @@ const flat = (key, x, y, w, h, colour) => ({ key, kind: 'flat', x, y, w, h, colo
 
 module.exports = {
     isNum, speedIn, speedUnit, tempIn, tempText, speedText, speedScale, rpmScale, tempFrac, gearText, selectorLit, clock, modeText, text, flat,
-    STRIP_Y, strip, stripGauges, STRIP_DROP, electric, KW_ZERO, KW_FLOOR, REGEN_RGB, kwRange, kwFrac, kwDialScale, powerMeter, tachDyn, tachValue, tachRange, stripInfoA, stripInfoB, MAP, aroundMap, overMap, cut, NOTCH, GEARBOX_HOLE, boxBezel, EDRIVE_HOLE, M_BOXES, M_HOLES, mCar, holes, TELLTALES, inCorner, distText, erangeText, outsideText, socText, kwText, reading, readingUp, bar, engineFocus, focus, boostText, torqueText, torqueNum, torqueUnit, timingText, boostFrac,
+    STRIP_Y, strip, stripGauges, STRIP_DROP, electric, KW_ZERO, KW_FLOOR, REGEN_RGB, kwRange, kwFrac, kwDialScale, powerMeter, tachDyn, tachValue, tachRange, stripInfoA, stripInfoB, MAP, aroundMap, overMap, cut, NOTCH, GEARBOX_HOLE, boxBezel, EDRIVE_HOLE, M_BOXES, M_HOLES, mCar, holes, TELLTALES, inCorner, distText, erangeText, outsideText, socText, kwText, reading, readingUp, bar, engineFocus, focus, boostText, torqueText, torqueNum, torqueUnit, timingText, boostFrac, cruiseSet, shiftPoint, redNow, timer,
 };

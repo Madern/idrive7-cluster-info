@@ -4,7 +4,7 @@
  * providers, signal finder, the signed credit) into the apps that use it. The build ships only an app's own
  * top-level files, so each app carries its copy; edit shared/, then run this. test_shared.js fails while a copy
  * differs. An app takes shared files only when its app.json asks: "shared": true (all of them) or a list of
- * names. Apps without it (Cluster Info, with its own providers and render client) are never touched.
+ * names. Cluster Info takes headway.js alone (it has its own providers and render client).
  *   node tools/sync_shared.js
  */
 const fs = require('fs');

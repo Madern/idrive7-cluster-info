@@ -187,11 +187,28 @@ battery's limit, the power drawn above it to the blades' top. Its colours follow
 glass in comfort, lit red in a sport mode, blue in ECO PRO and on electricity alone. With the Waze map the map goes
 in the window between the blades.
 
+In this fork the BMW M logo (the official artwork's shape and colours) stands over the gear in place of the theme's three
+stripes, and while the cruise control holds a speed its icon and set speed show in green under the speed (beside the
+speed's unit with the map or on an M car), read as Sport's; nothing shows while it is off. With the map or the stock
+centre the logo is left out. Also in this fork:
+
+- **Gap to the car ahead**: with the cruise control on, the seconds to the car ahead under the set speed, amber under
+  1.5 s and red under 1 s. From the car's radar (`de.bmw.dass.GapVehicleAhead`), as Cluster Info's following distance
+  (`shared/headway.js`); nothing shows below 12 km/h, with nobody ahead or on a car without the radar.
+- **Cold engine**: the red zone starts lower while the oil is cold (4800 rpm at 30 °C with the red line at 6500) and
+  climbs to the red line at 80 °C, as the M cars' own; the gear turns red at the lower shift point too. A guide for the
+  driver only: it limits nothing.
+- **0-100 km/h timer** (0-60 mph): in a sport mode, under the left card's gauges, with the best run of the drive; the
+  same timer as Track's.
+- **Boost**: the blades' lit glass flares blue while the battery gives 60% or more of what it can beside the engine in a
+  sport mode (from eDrive Live's readings), or while the car names XtraBoost.
+- **Logo at the start**: drawn in, stripes first, with the start-up sweep (Settings > Needle sweep).
+
 ![M](../../docs/m.png)
 
-| Map in the centre |
-|---|
-| ![](../../docs/m_map.png) |
+| Sport mode: the timer and the boost | Map in the centre |
+|---|---|
+| ![](../../docs/m_sport.png) | ![](../../docs/m_map.png) |
 
 ### Sport
 
@@ -309,6 +326,10 @@ installing, clear the stored faults once (Fault Scanner) and check they stay awa
 
 ## Vehicles
 
+**This fork's defaults are a BMW 530e's (G30 LCI, iDrive 7), in Central Europe:** the M layout, a 46 L tank, km/h, °C,
+the red zone from 6500 rpm, Central European time and a 24-hour clock. Everything is still a setting. An app
+installed before keeps the settings it saved.
+
 Made and measured on a G05 X5 xDrive45e (iDrive 7 MGU, the 12.3" Live Cockpit Professional cluster); every
 car is taken to have the same cluster. What differs between cars is a setting, or found from the car:
 
@@ -317,7 +338,7 @@ car is taken to have the same cluster. What differs between cars is a setting, o
   electric range say plug-in hybrid; none of these in 90 s shown, while the engine unit answers, says petrol
   or diesel. A petrol or diesel car gets the engine readings (boost, timing, torque, fuel rail), its own drive
   modes and no eDrive page. Or set it.
-- **Fuel tank size** (40-90 L, 69 for an X5 45e): the fuel bar.
+- **Fuel tank size** (40-90 L, 69 for an X5 45e, 46 for a 530e): the fuel bar.
 - The battery's charge and power come from **eDrive Live** only: this app never asks the battery unit itself
   (two apps asking it in turn left both without answers).
 - **Battery power (kW)**: *Fast* (the default) moves every power gauge as the car accelerates or regenerates, without

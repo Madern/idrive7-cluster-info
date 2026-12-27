@@ -26,6 +26,7 @@ const { lookNow } = require('./themes');
 const { startData } = require('./data');
 const presence = require('./presence');
 const { startDap, DEMO: DAP_DEMO } = require('./dap');
+const { createHeadway } = require('./headway');
 const { startMapWindow } = require('./map_window');
 const { findSignals } = require('./signal_finder');
 const logs = require('./logs');
@@ -60,13 +61,22 @@ mgu.run({
         const D = startData(ctx, { shown: showing, tyres: true });
         const car = D.car;
         // the driving assistant (dap.js), for the layouts that show it (layout.dap: Modern wide's road, Sport's
-        // cruise control): subscribed once one is first shown
+        // and M's cruise control): subscribed once one is first shown
         let dap = null;
         const dapWanted = () => showing() && !!byId(settings.get('layout')).dap;
+        // the car ahead (headway.js, the car's radar), for the layouts that show it (layout.gap: M): the same way
+        let gap = null;
+        const gapWanted = () => showing() && !D.awake().parked && !!byId(settings.get('layout')).gap;
         const data = () => {
             const d = D.data();
             if (!dap && dapWanted() && !d.demo) dap = startDap(ctx, log);
             d.dap = d.demo ? DAP_DEMO : dap ? dap.state() : null;
+            if (!gap && gapWanted() && !d.demo) {
+                gap = createHeadway();
+                ctx.signals.watch('de.bmw.dass.GapVehicleAhead', '1', { GapVehicleDrivingAhead: (v) => gap.coarse(v), DataFrontVehicle: (v) => gap.fine(v) }, log)
+                    .catch((e) => log.warn('gap to the car ahead: ' + e));
+            }
+            d.gap = d.demo ? { gapM: 45, sec: 1.8 } : gap ? gap.now(d.speed) : null;
             return d;
         };
         const options = () => ({
@@ -177,7 +187,7 @@ mgu.run({
                 ['cluster renderer status', squeeze(cluster.rendererStatus() || '(no answer yet)', full)],
                 ['data now', JSON.stringify(snap)],
                 ['raw signals', JSON.stringify(D.status().raw || {})],
-                ['driving assistant (Modern wide, Sport)', dap ? JSON.stringify(dap.status()) + '\nnow ' + JSON.stringify(dap.state()) : 'not started (Modern wide or Sport not shown yet)'],
+                ['driving assistant (Modern wide, Sport, M)', dap ? JSON.stringify(dap.status()) + '\nnow ' + JSON.stringify(dap.state()) : 'not started (Modern wide, Sport or M not shown yet)'],
                 ['vehicle', (() => { const v = D.vehicle(); return v.vehicle + ' (' + v.how + ': ' + v.why + ')'; })()],
                 ['data status', JSON.stringify(Object.assign({}, D.status(), { raw: undefined }))],
                 // the kW gauges' sources: each of the car's power signals (how often it came, its last value), its fit to
@@ -186,7 +196,7 @@ mgu.run({
                     const f = D.status().kwFit || {}, ms = f.models || {};
                     return ['shown now: ' + (d.kwModel || (isNum(d.kwRead) ? 'eDrive Live\'s reading as it is' : 'nothing')) + '   eDrive Live ' + (isNum(d.kwRead) ? d.kwRead.toFixed(1) + ' kW' : '--') + '   gauges ' + (isNum(d.kw) ? d.kw.toFixed(1) + ' kW' : '--')]
                         .concat(Object.keys(ms).map((k) => k + ': ' + (ms[k].rate === null ? 'every car sample' : ms[k].rate + '/s') + ', fits ' + ms[k].fits + ', error ' + (ms[k].err === null ? '--' : ms[k].err + ' kW') + ', theta ' + JSON.stringify(ms[k].theta) + (ms[k].last !== null ? ', last ' + JSON.stringify(ms[k].last) : '')))
-                        .concat(['cruise (head-up display): ' + (d.cruise ? JSON.stringify(d.cruise) : 'nothing yet')]).join('\n');
+                        .concat(['cruise (head-up display): ' + (d.cruise ? JSON.stringify(d.cruise) : 'nothing yet')], ['gap to the car ahead: ' + (d.gap ? JSON.stringify(d.gap) : 'nobody, or nothing yet')]).join('\n');
                 })()],
                 // the car's own names for these (its service catalog): what to declare for the electric range
                 // and the local time

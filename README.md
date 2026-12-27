@@ -68,7 +68,7 @@ the map there. What it shows, its settings and how other apps can give it values
 |---|---|
 | `apps/cluster_info/` | Cluster Info: `main.js` (its page), `overlay.js` (the panel over the map), `providers.js` (values from other apps), `indicators.js` (turn signals and day / night), `cluster_render_client.js` (the cluster renderer's protocol), `app.json` (manifest, signals and settings) |
 | `apps/cluster_layouts/`, `apps/cluster_centre/` | the other two apps; each holds its own copy of the shared files it uses |
-| `shared/` | the code those two share (the cluster engine and shaders, car data, fonts, the clock, logs, the signed credit); `node tools/sync_shared.js` copies it into each app |
+| `shared/` | the code those two share (the cluster engine and shaders, car data, fonts, the clock, logs, the signed credit), and the car-ahead gap Cluster Info also uses (`headway.js`); `node tools/sync_shared.js` copies it into each app |
 | `tools/` | their tests, the cluster previews (`preview.js`, `preview_centre.js`), the font baker and the credit signer |
 | `kit/runtime/` | the app kit's runtime the build bundles into each app (canvas, fonts, gauges, themes, settings, the controller and renderer clients) |
 | `kit/platform/`, `kit/localization/` | the packages' permissions and the Chinese build's credit |
@@ -84,7 +84,7 @@ The tests need Node.js only (no SDK, renderer or car):
 node kit/tools/test_runtime.js
 node kit/tools/test_cluster_info_overlay.js
 node kit/tools/test_cluster_info.js
-for t in engine app centre data finder logs providers shared signals; do node tools/test_$t.js; done
+for t in engine m app centre data finder logs providers shared signals; do node tools/test_$t.js; done
 ```
 
 After changing anything in `shared/`, run `node tools/sync_shared.js`. `python3 kit/tools/build.py <app id>` builds a

@@ -2,7 +2,7 @@
   "id": "cluster_layouts",
   "title": "Cluster Layouts",
   "description": "Your own layout on the whole instrument cluster (round dials, gear, temperatures), drawn by the cluster itself",
-  "version": "0.31.2",
+  "version": "0.33.0",
   "startType": "autostart",
   "vendor": "custom",
   "loggingId": "OA9L",
@@ -113,6 +113,11 @@
     "de.bmw.infotainment.displaydataserver.DisplayDataServer": {
       "_optional": "the cruise control's set speed",
       "functionalLibraryData": "rs"
+    },
+    "de.bmw.dass.GapVehicleAhead": {
+      "_optional": "the gap to the car ahead (M)",
+      "GapVehicleDrivingAhead": "s",
+      "DataFrontVehicle": "s"
     }
   },
   "screens": [
@@ -166,7 +171,7 @@
       "label": "Fuel tank size",
       "type": "number",
       "unit": "L",
-      "default": 69,
+      "default": 46,
       "steps": [
         40,
         42,
@@ -226,7 +231,7 @@
       "key": "layout",
       "label": "Layout",
       "type": "choice",
-      "default": "analog_sport",
+      "default": "m",
       "options": [
         [
           "analog_sport",
@@ -406,7 +411,7 @@
       "key": "speedUnit",
       "label": "Speed unit",
       "type": "choice",
-      "default": "mph",
+      "default": "kmh",
       "options": [
         [
           "mph",
@@ -422,7 +427,7 @@
       "key": "tempUnit",
       "label": "Temperature unit",
       "type": "choice",
-      "default": "f",
+      "default": "c",
       "options": [
         [
           "f",
@@ -455,7 +460,7 @@
       "label": "Red zone from",
       "type": "number",
       "unit": "rpm",
-      "default": 7000,
+      "default": 6500,
       "steps": [
         5000,
         5500,
@@ -515,7 +520,7 @@
       "key": "timeZone",
       "label": "Time zone (the clock)",
       "type": "choice",
-      "default": "eastern",
+      "default": "cet",
       "options": [
         [
           "eastern",
@@ -575,7 +580,7 @@
       "key": "clock",
       "label": "Clock",
       "type": "choice",
-      "default": "12",
+      "default": "24",
       "options": [
         [
           "12",
