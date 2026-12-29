@@ -15,8 +15,9 @@
   (`shared/NOTICE`).
 - The BMW M logo in the M layout (`MDASH_FS`, part 5) follows
   [BMW M Grey-Colour RGB.svg](https://commons.wikimedia.org/wiki/File:BMW_M_Grey-Colour_RGB.svg) on Wikimedia Commons
-  (uploaded by ThomasGigold, CC BY-SA 4.0), redrawn as a shader. BMW, M and the M logo are trademarks of BMW AG; this
-  project is not affiliated with or endorsed by BMW AG, and no licence to the trademarks is given.
+  (uploaded by ThomasGigold, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), redrawn as a shader. That
+  redrawn part is under CC BY-SA 4.0 too, not under this repository's licence. BMW, M and the M logo are trademarks of
+  BMW AG; this project is not affiliated with or endorsed by BMW AG, and no licence to the trademarks is given.
 - Everything else: Copyright (C) 2026 eroobeeroo, PolyForm Noncommercial License 1.0.0 (`LICENSE`): noncommercial
   use only; no selling, no paid installation. Versions published before 10 November 2026: GPL-3.0-or-later, as
   published.
