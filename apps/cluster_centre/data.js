@@ -244,14 +244,14 @@ function startData(ctx, opts) {
         },
     }, 'consumption now', { pollMs: 2000 });
     // the cruise control's set speed as the head-up display shows it (the driving assistant's view services send nothing
-    // on this car): 0 or invalid while it is off; in the display's unit
+    // on this car): 0 or invalid while it is off; in the display's unit. Asked for 4 times a second while shown: with
+    // every 2 s it came on and went off late on a 530e
     watch('de.bmw.infotainment.displaydataserver.DisplayDataServer', {
         functionalLibraryData: (v) => {
             fes('functionalLibraryData')(v);
-            const c = numAt(v, 'cruiseCtrlSpeedHUD');
-            if (c !== null) { x.cruiseSet = c; x.at.cruiseSet = Date.now(); }
+            if (entries(v, 'cruiseCtrlSpeedHUD').length) { x.cruiseSet = numAt(v, 'cruiseCtrlSpeedHUD') || 0; x.at.cruiseSet = Date.now(); }
         },
-    }, 'cruise control (head-up display)', { pollMs: 2000 });
+    }, 'cruise control (head-up display)', { pollMs: 250, active });
     /* the car's ranges (KombiIF.statusRangeTankStatus, as installed apps declare it): the fields' names
      * differ by car, so numbers are picked by their names - range / Reichweite, electric (elec, ev, hv, bev)
      * or fuel (fuel, tank, kraftstoff, combustion), and the tank's level; kilometres, invalid at 0xFFFF and up */

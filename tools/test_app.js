@@ -36,13 +36,19 @@ const check = (name, fn) => { fn(); ok++; console.log('ok   ' + name); };
     // (this test drives the dials layout in US units, whatever the defaults)
     Object.assign(S, { layout: 'analog_sport', speedUnit: 'mph', tempUnit: 'f' });
     const handlers = {}, clicks = {}, warns = [];
+    // the head-up display's data as a car that tells no change answers it: only when asked (opts.pollMs, kit/signals.js)
+    let hud = null, asked = 0;
     let pages = 0;
     const ctx = {
         app: {}, ui: { onClick(n, fn) { clicks[n] = fn; }, text() {}, image: async () => { pages++; } },
         settings: { get: (k) => S[k], set: (k, v) => { S[k] = v; changes.forEach((f) => f(k, v)); }, onChange(f) { changes.push(f); }, display: (k) => String(S[k]) },
         log: { info() {}, warn: (m) => warns.push(m), error: (m, e) => warns.push(m + ' ' + e) },
         spec: SPEC, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'cl-')),
-        signals: { watch: (iface, inst, h) => { Object.assign(handlers, h); return Promise.resolve({ available: true }); },
+        signals: { watch: (iface, inst, h, l, o) => {
+            Object.assign(handlers, h);
+            if (h.functionalLibraryData && o && o.pollMs) setInterval(() => { if (!o.active || o.active()) { asked++; if (hud) h.functionalLibraryData(hud); } }, o.pollMs);
+            return Promise.resolve({ available: true });
+        },
             proxy: () => Promise.reject(new Error('no TASU here')), on: () => Promise.resolve(), onAvailable: () => Promise.resolve() },
         loop() {}, theme: () => themes.theme('m_tricolour'), canvas: (w, h) => new Canvas(w, h),
     };
@@ -57,6 +63,7 @@ const check = (name, fn) => { fn(); ok++; console.log('ok   ' + name); };
     const eng = () => require(path.join(APP, 'engine')).startCluster.last;
     check('off by default: no layers at all (the stock cluster shows)', () => {
         assert(effects().length === 0, 'no layers while off: hidden ones count against the renderer\'s limits');
+        assert.strictEqual(asked, 0, 'the head-up display\'s data not asked for while off');
     });
     await clicks.BTN_SHOW();
     await sleep(120);
@@ -114,6 +121,17 @@ const check = (name, fn) => { fn(); ok++; console.log('ok   ' + name); };
     handlers.DataFrontVehicle({ frontVehicleGapX: 40 * 16, frontVehicleObjectID: 3 });
     await sleep(200);
     check('M: 40 m at 72 km/h is 2.0 s', () => assert.strictEqual(eng()._pieces().find((p) => p.key === 'gapSec').text.normalize('NFKC'), '2.0 s'));
+    const cruiseUp = () => client.layers.get(eng()._pieces().find((p) => p.key === 'accIcon').layer).opts.visible !== false;
+    const seen = [];
+    for (const set of [0, 90, 0]) { hud = { cruiseCtrlSpeedHUD: set }; await sleep(400); seen.push(cruiseUp()); }
+    check('M: the cruise control switched on, then off, shows within 0.4 s on a car that only answers when asked', () => assert.deepStrictEqual(seen, [false, true, false]));
+    hud = null;
+    handlers.functionalLibraryData({ cruiseCtrlSpeedHUD: 90 });
+    await sleep(100);
+    const before = cruiseUp();
+    handlers.functionalLibraryData({ cruiseCtrlSpeedHUD: 255 });
+    await sleep(100);
+    check('M: an invalid set speed is off at once, not the last one held on', () => assert.deepStrictEqual([before, cruiseUp()], [true, false]));
     console.log(ok + ' passed');
     process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
